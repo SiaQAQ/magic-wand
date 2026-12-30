@@ -1,0 +1,33 @@
+{
+  "name": "living-atelier-m1",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": "^20.19 || >=22.12" },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "node scripts/vite.mjs",
+    "dev:https": "node scripts/vite.mjs --mode quest --host 0.0.0.0",
+    "quest:usb": "node scripts/quest-usb.mjs",
+    "quest:cert": "node scripts/quest-cert.mjs",
+    "build": "tsc --noEmit && node scripts/vite.mjs build",
+    "preview": "node scripts/vite.mjs preview",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
+    "test:browser": "node scripts/browser-test.mjs",
+    "test:release": "node scripts/check-release.mjs",
+    "test:corpus": "node --import tsx tests/corpus.ts 250 40261"
+  },
+  "dependencies": {
+    "lil-gui": "^0.21.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/three": "0.180.0",
+    "@types/webxr": "^0.5.23",
+    "playwright-core": "^1.55.0",
+    "tsx": "^4.20.5",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.1"
+  }
+}

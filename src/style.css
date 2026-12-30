@@ -1,0 +1,25 @@
+* { box-sizing: border-box }
+html, body, #stage, #atelier { width: 100%; height: 100%; margin: 0; overflow: hidden }
+body { background-color: #3a2a27; overscroll-behavior: none; user-select: none }
+#stage { position: relative; isolation: isolate; background: linear-gradient(168deg, #cab18b, #695448 59%, #94663e 60%, #ce9154) }
+#stage::before, #stage::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none }
+#stage::before { background: url('/sim/atelier.png') center 59% / cover no-repeat }
+#stage::after { background: radial-gradient(ellipse at 50% 53%, transparent 36%, rgba(35,20,19,.14) 75%, rgba(16, 13, 26, .43)) }
+#stage[data-backdrop='white']::before { background: #fcfcfb }
+#stage[data-backdrop='dark']::before { background: #131925 }
+#stage[data-backdrop]::after { display:none }
+#atelier { display:block; touch-action:none; cursor:none; outline:none }
+#xr {
+  position: absolute; left: 50%; top: 8%; transform: translateX(-50%); cursor:pointer;
+  width: 88px; height: 66px; padding: 11px 15px; color:#ffe09a;
+  border-radius: 40px; background: rgb(26 33 44 / 85%); border: 2px solid #e8b465;
+  box-shadow: 0 2px 12px #2913256b, inset 0 1px 5px #ffe4a531;
+}
+#xr:hover, #xr:focus-visible { background: #41313a; color: #fff3b7 }
+#xr svg { width: 100%; height:100% }
+#xr[data-failed] { animation: denied .4s ease 2 }
+@keyframes denied { 50% { color: #ff622a; transform: translateX(-50%) scale(.91) } }
+.lil-gui.lil-root { --width: 308px; --background-color:#1b222bef; --widget-color:#324557; --focus-color:#496171; --hover-color:#3e5265; --number-color:#ffd478; --string-color:#80f0d7; --text-color:#fff1cf; --title-background-color:#101922; --font-size:12px; --widget-height:22px; --folder-indent:10px; }
+@media (max-aspect-ratio: 1/1) {
+  #stage::before { background-size: auto 100% }
+}
