@@ -1,4 +1,4 @@
-name: Deploy Living Atelier MR to GitHub Pages
+name: Deploy magic-wand to GitHub Pages
 
 on:
   push:
