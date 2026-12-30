@@ -1,0 +1,11 @@
+node_modules/
+dist/
+releases/
+.local/
+.cert/
+.env*
+*.log
+.DS_Store
+test-results/
+docs/m1/*.mp4
+
