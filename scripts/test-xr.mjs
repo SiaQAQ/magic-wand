@@ -1,11 +1,14 @@
 // Installed exclusively into a Playwright test context. Exercises Three's
 // real WebGL renderer and session lifecycle, without claiming physical tracking.
 export function mockWebXR() {
-  const identity = { x: 0, y: 0, z: 0, w: 1 }
-  const rigid = (x, y, z) => ({
-    position: { x, y, z, w: 1 }, orientation: identity,
-    matrix: new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]),
-  })
+  const rigid = (x,y,z,angle=0) => {
+    const s = Math.sin(angle), c = Math.cos(angle)
+    return {
+      position: { x, y, z, w: 1 },
+      orientation: { x: 0, y: Math.sin(angle/2), z: 0, w: Math.cos(angle/2) },
+      matrix: new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1]),
+    }
+  }
   const controller = handedness => ({
     handedness, targetRayMode: 'tracked-pointer',
     targetRaySpace: { handedness }, gripSpace: { handedness },
@@ -22,8 +25,8 @@ export function mockWebXR() {
     hand: { get: joint => ({handedness,joint}) },
   })
   const test = window.testXR = {
-    table: false, floor: true, mode: 'controllers', hidden: false, handLost: false,
-    rightX: 0.1, rightY: 1.17, leftY: 1.14, fist: false, pulses: [], requests: [], selectedRate: 0,
+    table: false, wall: false, floor: true, mode: 'controllers', hidden: false, handLost: false,
+    headYaw:0, rightYaw:0, rightX: 0.1, rightY: 1.17, leftY: 1.14, fist: false, pulses: [], requests: [], selectedRate: 0,
     controllerR: controller('right'), controllerL: controller('left'),
     handR: skeleton('right'), handL: skeleton('left'),
   }
@@ -45,8 +48,15 @@ export function mockWebXR() {
     orientation: 'horizontal', planeSpace: { table:true }, semanticLabel:'table',
     polygon:[[-0.63,-0.47],[0.63,-0.47],[0.63,0.47],[-0.63,0.47]].map(([x,z])=>({x,y:0,z})),
   }
+  const wall = {
+    orientation: 'vertical', planeSpace: { wall:true }, semanticLabel:'wall',
+    polygon:[[-1.28,-1.25],[1.28,-1.25],[1.28,1.25],[-1.28,1.25]].map(([x,z])=>({x,y:0,z})),
+  }
   const eyes = ['left','right'].map((eye,i)=>({
-    eye, transform:rigid(i===0?-0.032:0.032,1.55,0),
+    eye, get transform() {
+      const dx=i===0?-0.032:0.032
+      return rigid(dx*Math.cos(test.headYaw),1.55,-dx*Math.sin(test.headYaw),test.headYaw)
+    },
     projectionMatrix:new Float32Array([1,0,0,0,0,1,0,0,0,0,-1.0015,-1,0,0,-0.036,0]),
   }))
   const api = {
@@ -57,11 +67,15 @@ export function mockWebXR() {
       const session = new EventTarget()
       const frame = {
         session,
-        get detectedPlanes(){ return test.table ? new Set([plane]) : undefined },
-        getViewerPose(){return {transform:rigid(0,1.55,0),views:eyes}},
+        get detectedPlanes(){ return new Set([test.table && plane, test.wall && wall].filter(Boolean)) },
+        getViewerPose(){return {transform:rigid(0,1.55,0,test.headYaw),views:eyes}},
         getPose(source) {
+          if (source.wall) return {transform:{
+            position:{x:0,y:1.55,z:-2.58,w:1},orientation:{x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2},
+            matrix:new Float32Array([1,0,0,0,0,0,1,0,0,-1,0,0,0,1.55,-2.58,1]),
+          }}
           if(source.table) return {transform:rigid(0,0.78,-1.23)}
-          return {transform:source.handedness==='right'?rigid(test.rightX,test.rightY,-0.31):rigid(-0.15,test.leftY,-0.33)}
+          return {transform:source.handedness==='right'?rigid(test.rightX,test.rightY,-0.31,test.rightYaw):rigid(-0.15,test.leftY,-0.33)}
         },
         getJointPose({handedness,joint}) {
           const s=handedness==='right'?1:-1
@@ -76,7 +90,8 @@ export function mockWebXR() {
           }
           if(!positions[joint])return null
           const [dx,dz] = positions[joint]
-          return {transform:rigid(x+dx,y,-0.27+dz)}
+          const a = s===1 ? test.rightYaw : 0
+          return {transform:rigid(x+dx*Math.cos(a)+dz*Math.sin(a),y,-0.27+dz*Math.cos(a)-dx*Math.sin(a),a)}
         },
       }
       Object.assign(session,{

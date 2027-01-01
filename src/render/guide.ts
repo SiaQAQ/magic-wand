@@ -1,7 +1,9 @@
 import {
   Color, DoubleSide, Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector3, type DataTexture,
 } from 'three'
-import { clamp } from '../core/types'
+import { danceAt, localPoint, toolsAt } from '../core/stage'
+import { DURATION } from '../act/performance'
+import { UP, clamp } from '../core/types'
 import type { Result } from '../core/engine'
 import { Sculpture, paintMaterial } from './paint'
 import { PaintArc } from './ribbon'
@@ -44,6 +46,9 @@ export class Guide {
   private cast?: keyof typeof this.spell
   private castTime = -Infinity
   private origin?: number
+  private ascent = [new PaintArc('mint', 36), new PaintArc('mint', 25)]
+  private departure?: Vector3
+  private destination = new Vector3()
   private eye = new Vector3()
   private aimSpark = new Mesh(star(0.013), new MeshBasicMaterial({
     side: DoubleSide, color: new Color('#ffe49a'),
@@ -59,12 +64,62 @@ export class Guide {
       .mesh(paintMaterial(map))
     this.butterfly.add(this.left, this.right, this.body)
     this.root.add(this.butterfly, this.ring.mesh, this.aimSpark)
-    for (const arc of [...this.wisps, ...this.floor, ...Object.values(this.spell)]) this.root.add(arc.mesh)
+    for (const arc of [...this.wisps, ...this.floor, ...this.ascent, ...Object.values(this.spell)]) this.root.add(arc.mesh)
   }
 
   reset() {
     this.origin = undefined
+    this.departure = undefined
     this.cast = undefined
+  }
+
+  private lead({ act, frame, calibration }: Result) {
+    for (const arc of this.ascent) arc.mesh.visible = false
+    if (act.phase === 'waiting' || calibration.active) return
+    const stage = frame.layout, t = act.now
+    const bow = act.phase === 'bow'
+    const fade = bow ? clamp((act.now-act.start-DURATION-0.18)/0.48) :
+      act.phase === 'lift' ? 1 : 1-clamp((t-act.liftAt)/0.57)
+    this.butterfly.visible = this.aimSpark.visible = fade > 0
+    if (!this.butterfly.visible) return
+    this.departure ??= this.butterfly.position.clone()
+    const pair = danceAt(stage)
+    const center = this.destination.copy(bow ? toolsAt(stage).replay : localPoint(pair,-0.052,0,0.12))
+      .sub(stage.p).applyAxisAngle(UP,-stage.yaw)
+    const draw = (u: number, p: Vector3, offset = 0) => {
+      p.set(0.048*Math.sin(5.3*u)-0.011+offset, -0.162+0.535*u, 0.079*Math.sin(Math.PI*u))
+        .applyAxisAngle(UP,pair.yaw-stage.yaw).add(center)
+    }
+    const progress = clamp(act.elapsed/1.12)
+    const flight = progress*progress*(3-2*progress)
+    const cycle = Math.max(0,act.pulse-1.8)%3 / 3
+    const u = clamp(cycle*1.52)
+    const path = u*u*(3-2*u) - clamp((cycle-0.72)/0.28)
+    const at = this.butterfly.position
+    if (bow) {
+      at.copy(center)
+      at.y += 0.067 + 0.028*Math.sin(t*4.8)
+      at.x += -0.078 + 0.027*Math.cos(t*3.1)
+      at.z += 0.05
+    } else {
+      draw(path, at)
+      at.lerp(this.departure,1-flight)
+      at.y += 0.208*Math.sin(Math.PI*flight) + (1-fade)*0.188
+      at.z += 0.053*Math.sin(Math.PI*flight)
+      if (flight > 0.87) for (let i=0; i<this.ascent.length; ++i) {
+        const extent = Math.min(1,0.24+u) * clamp((flight-0.87)/0.13)
+        const width = (i ? 0.021 : 0.062) * fade*(1-clamp((cycle-0.72)*3.58))
+        this.ascent[i].draw(this.eye,width,(v,p)=>draw(v*extent,p, i ? 0.021 + 0.01*Math.sin(v*8) : 0))
+      }
+    }
+    this.butterfly.rotation.set(Math.sin(t*4)*0.27, pair.yaw-stage.yaw, 0.4*Math.cos(t*4.4))
+    this.butterfly.scale.setScalar(fade*(bow ? 0.74 : 1))
+    this.left.rotation.y = Math.sin(t*21)*0.89
+    this.right.rotation.y = -this.left.rotation.y
+    this.aimSpark.position.copy(at)
+    this.aimSpark.position.y -= 0.016
+    this.aimSpark.position.z += 0.009
+    this.aimSpark.scale.setScalar(fade*(0.84+Math.cos(t*10)*0.2))
   }
 
   update(out: Result) {
@@ -79,9 +134,10 @@ export class Guide {
     const circle = (angle: number, p: Vector3, radius = 0.186) => {
       p.set(radius * Math.cos(angle), 0.536 + lift - Math.sin(angle) * radius * 0.435, Math.sin(angle) * radius * 0.79)
     }
-    const visible = !calibration.active && !pot.awakened && !pot.frozen
+    const visible = !calibration.active && out.act.phase === 'waiting' && !pot.frozen
     this.butterfly.visible = this.aimSpark.visible = visible
     if (visible) {
+      this.butterfly.scale.setScalar(1)
       circle(a, this.butterfly.position)
       this.butterfly.position.addScaledVector(temp.set(-0.49, 0.17, 0.13), (1 - arrival) ** 2)
       this.butterfly.position.y += 0.022 + Math.cos(t * 7.8) * 0.012
@@ -93,6 +149,7 @@ export class Guide {
       this.aimSpark.position.z += 0.009
       this.aimSpark.scale.setScalar(0.82 + Math.cos(t * 10) * 0.2)
     }
+    this.lead(out)
     this.ring.mesh.visible = visible && arrival > 0.58
     if (this.ring.mesh.visible) {
       const span = 5.23 * clamp((age - 0.46) / 0.81)
@@ -119,7 +176,7 @@ export class Guide {
         }, 0.13)
       }
     }
-    for (const event of out.actions) if (event in this.spell) {
+    for (const event of out.actions) if (event in this.spell && !(out.act.running && event === 'lift')) {
       this.cast = event as keyof typeof this.spell
       this.castTime = frame.t
     }

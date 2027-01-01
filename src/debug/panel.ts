@@ -2,6 +2,7 @@ import GUI from 'lil-gui'
 import { tuning } from '../config'
 import type { Profiles } from '../core/calibration'
 import type { Result } from '../core/engine'
+import type { WandSound } from '../platform/sound'
 import type { SessionStats } from '../platform/stats'
 import { Playback, Recorder, parseTrace } from './trace'
 import { artState } from '../render/art'
@@ -9,7 +10,7 @@ import { artState } from '../render/art'
 interface Context {
   profiles: Profiles
   reset(): void
-  status(): { stats: SessionStats, output?: Result, samples: number, muted: boolean, xr: boolean }
+  status(): { stats: SessionStats, audio: ReturnType<WandSound['status']>, output?: Result, samples: number, muted: boolean, xr: boolean }
 }
 
 function download(payload: unknown, name: string) {
@@ -31,19 +32,10 @@ export class DebugPanel {
   private lastRefresh = 0
   private opts = {
     speed: 1, recordXR: false, backdrop: 'room',
-    signal: '—', gesture: '—', source: '—', fps: '—', log: '—', calibration: '—',
+    act: '—', music: '—', signal: '—', gesture: '—', source: '—', fps: '—', log: '—', calibration: '—',
     record: () => this.toggleRecord(), replay: () => this.replay(),
-    example: async () => {
-      try {
-        const response = await fetch(import.meta.env.BASE_URL + 'sim/desktop-trace.json')
-        const demo = parseTrace(await response.text())
-        if (this.ctx.status().xr) return
-        this.stop()
-        this.ctx.reset()
-        this.playback = new Playback(demo)
-        this.gui?.hide()
-      } catch { this.opts.log = '无法载入示例' }
-    },
+    example: () => this.example('desktop-trace'),
+    performance: () => this.example('act-one-trace'),
     pause: () => { if (this.playback) this.playback.paused = !this.playback.paused },
     step: () => {
       if (!this.playback || this.playback.done) this.replay()
@@ -54,7 +46,19 @@ export class DebugPanel {
       else this.opts.log = '请先录一段'
     },
     load: () => this.load(),
-    report: () => download(this.report ?? this.ctx.status().stats.summary(), 'report'),
+    report: () => download(this.report ?? { ...this.ctx.status().stats.summary(), audio: this.ctx.status().audio }, 'report'),
+  }
+
+  private async example(name: 'desktop-trace' | 'act-one-trace') {
+    try {
+      const response = await fetch(import.meta.env.BASE_URL + 'sim/' + name + '.json')
+      const demo = parseTrace(await response.text())
+      if (this.ctx.status().xr) return
+      this.stop()
+      this.ctx.reset()
+      this.playback = new Playback(demo)
+      this.gui?.hide()
+    } catch { this.opts.log = '无法载入示例' }
   }
 
   constructor(private ctx: Context) {
@@ -71,21 +75,24 @@ export class DebugPanel {
     })
     if (new URLSearchParams(location.search).has('debug')) this.create()
     // Dev-only inspection hook for reproducible browser checks and ADB devtools.
-    Object.assign(window, { atelierM1: {
+    const inspector = {
       status: () => ({ ...ctx.status(), trace: this.recording.trace, playing: this.playing,
         recording: this.recording.recording, report: this.report, offsets: ctx.profiles.snapshot(), art: artState() }),
       config: tuning,
-    } })
+    }
+    Object.assign(window, { atelierM1: inspector, atelierM2: inspector })
   }
 
+  get speed() { return this.opts.speed }
   get playing() { return !!this.playback }
   get idlePlayback() { return this.playback?.done || this.playback?.paused }
 
   private create() {
-    const gui = this.gui = new GUI({ title: 'M1 · 魔杖工作台   F2' })
+    const gui = this.gui = new GUI({ title: 'M2 · 魔屋苏醒   F2' })
     const v = this.opts
     for (const [k, title] of [
       ['fps', '帧率 / 调用 / 面'], ['source', '右手 / 左手'], ['signal', '米每秒 / 弧度每秒'],
+      ['act', '96 BPM · 小节'], ['music', '采样 / 合拍 / 漏拍'],
       ['gesture', '最近动作'], ['calibration', '杖长 / 校准'], ['log', '轨迹'],
     ] as const) gui.add(v, k).disable().name(title)
     const trace = gui.addFolder('轨迹录放')
@@ -95,6 +102,7 @@ export class DebugPanel {
     trace.add(v, 'step').name('单帧前进')
     trace.add(v, 'speed', [0.25, 0.5, 1, 1.5, 2]).name('回放速度')
     trace.add(v, 'stop').name('F8   回到实时')
+    trace.add(v, 'performance').name('播放 45 秒第一幕')
     trace.add(v, 'example').name('播放 12 秒示例')
     trace.add(v, 'save').name('导出轨迹 JSON')
     trace.add(v, 'load').name('载入轨迹 JSON')
@@ -124,7 +132,7 @@ export class DebugPanel {
     motion.add(tuning.input, 'angularBeta', 0.2, 12, 0.1).name('朝向 β')
     motion.add(tuning.input, 'occlusion', 0.12, 0.15, 0.005).name('遮挡外推 / s')
     const brush = gui.addFolder('笔触与测试音').close()
-    brush.add(tuning.art, 'enabled').name('油画资产包 v1')
+    brush.add(tuning.art, 'enabled').name('油画资产包 v2')
     brush.add(tuning.art, 'normalScale', 0, 1.8, 0.01).name('厚涂法线强度')
     brush.add(tuning.paint, 'startSpeed', 0.025, 0.2, 0.001).name('起笔速度 / m/s')
     brush.add(tuning.paint, 'motionTime', 0.02, 0.12, 0.005).name('手部抗抖 / s')
@@ -132,7 +140,7 @@ export class DebugPanel {
     brush.add(tuning.paint, 'maxWidth', 0.022, 0.1, 0.001).name('最大宽度 / m')
     brush.add(tuning.paint, 'speedGain', 0.2, 2.5, 0.01).name('笔速权重')
     brush.add(tuning.audio, 'metronome').name('三拍测试音')
-    brush.add(tuning.audio, 'bpm', [96, 112]).name('BPM')
+    brush.add(tuning.audio, 'music', 0, 1.35, 0.01).name('管弦乐音量')
     brush.add(tuning.audio, 'volume', 0, 1, 0.01).name('音量')
     brush.add(v, 'backdrop', { 客厅: 'room', 白墙: 'white', 暗室: 'dark' }).name('模拟环境')
       .onChange((value: string) => {
@@ -196,8 +204,8 @@ export class DebugPanel {
 
   endSession(stats: SessionStats, hapticRequests: number) {
     this.recording.stop()
-    this.report = { ...this.sessionInfo, hapticRequests, ...stats.summary() }
-    console.info('Atelier M1 · XR', this.report)
+    this.report = { ...this.sessionInfo, hapticRequests, ...stats.summary(), audio: this.ctx.status().audio }
+    console.info('Atelier M2 · XR', this.report)
     if (new URLSearchParams(location.search).has('debug')) this.gui?.show()
   }
 
@@ -213,9 +221,15 @@ export class DebugPanel {
   refresh(t: number) {
     if (!this.gui || this.gui._hidden || t - this.lastRefresh < 0.1) return
     this.lastRefresh = t
-    const { output, stats } = this.ctx.status()
+    const { output, stats, audio } = this.ctx.status()
     const wand = output?.wand
     const v = this.opts
+    const a = output?.act
+    if (a) {
+      const phase = { waiting: '画圈', lift: '上挑', waltz: '共舞', bow: '谢幕' }[a.phase]
+      v.act = phase + ' · ' + a.bar + '/24 · ' + a.elapsed.toFixed(1) + 's'
+      v.music = audio.loaded.length + '/7 · ' + a.hits + ' / ' + a.missed
+    }
     v.source = stats.mode
     v.gesture = stats.last + ' × ' + (stats.counts[stats.last as keyof typeof stats.counts] ?? 0)
     v.signal = wand ? wand.speed.toFixed(2) + ' / ' + wand.hand.angular.toFixed(2) : '—'

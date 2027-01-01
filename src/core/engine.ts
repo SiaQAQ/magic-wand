@@ -1,9 +1,10 @@
 import { Vector3 } from 'three'
+import { FirstAct } from '../act/performance'
 import { tuning } from '../config'
 import { Tracker } from '../input/tracking'
 import { Calibration, Profiles } from './calibration'
 import { LeftGestures, RightGestures, observation, rayMiss } from './gestures'
-import { target, toolsAt } from './stage'
+import { danceAt, localPoint, target, toolsAt } from './stage'
 import { approach, clamp, type Action, type Frame, type Gesture, type Tool, type Tracked, type Wand } from './types'
 
 export class Potion {
@@ -28,8 +29,8 @@ export class Potion {
     this.energy = clamp(approach(this.energy, 0.36, 0.12, dt) + power * dt * 1.3, 0.04, 1)
     this.heat = clamp(approach(this.heat, 0.2, 0.073, dt) + power * dt * (power < 0 ? 2 : 0.68))
     this.lift = approach(this.lift, this.clock < this.airborne ? 0.225 : 0, 6.5, dt)
-    this.spring = Math.max(0, this.spring - dt / 0.145)
-    this.flashes = Math.max(0, this.flashes - dt / 0.135)
+    this.spring = Math.max(0, this.spring - dt / 0.12)
+    this.flashes = Math.max(0, this.flashes - dt / 0.12)
     this.stirring = Math.max(0, this.stirring - dt * 0.60)
     this.spin += (0.44 + this.stirring * 5 + this.energy * 0.7) * dt
   }
@@ -72,6 +73,7 @@ export type Result = {
   power: number
   hover?: Tool
   pot: Potion
+  act: FirstAct
   calibration: Calibration
   actions: Action[]
   breakTrail: boolean
@@ -93,7 +95,8 @@ export function toolUnderWand(frame: Frame, wand: Wand) {
 
 export class Engine {
   readonly calibration = new Calibration()
-  readonly pot = new Potion()
+  pot = new Potion()
+  readonly act = new FirstAct()
   private right = new Tracker()
   private left = new Tracker()
   private rightGestures = new RightGestures()
@@ -164,7 +167,7 @@ export class Engine {
     if (moved || delta > tuning.input.maxFrameGap || hand?.fresh || left?.fresh) this.resetStrokes()
     const wand = this.wand(hand, dt)
     const cal = this.calibration
-    const pot = this.pot
+    let pot = this.pot
     const goal = target(layout, pot.lift)
     let hover: Tool | undefined
     let command = frame.command
@@ -182,7 +185,7 @@ export class Engine {
     }
     const cast = (g: Gesture) => {
       if (pot.frozen && g === 'hold') return
-      pot.respond(g, t)
+      if (!(this.act.running && (g === 'lift' || g === 'flick'))) pot.respond(g, t)
       actions.push(g)
     }
     if (!cal.active && !command) {
@@ -191,14 +194,23 @@ export class Engine {
       if (reliable && wand) {
         const sample = observation(t, wand, layout, frame.head, goal, !pot.awakened)
         if (hover) sample.aimed = true
+        if (!sample.aimed && this.act.running) {
+          const pair = danceAt(layout)
+          const center = localPoint(pair, 0, this.act.raised * 0.24, 0)
+          const desktop = wand.hand.mode === 'desktop'
+          const origin = desktop ? frame.head.p : wand.hand.p
+          const axis = desktop ? wand.tip.clone().sub(origin).normalize() : wand.axis
+          sample.aimed = rayMiss(origin, axis, center) < 0.59 || center.distanceTo(wand.tip) < 0.51
+        }
         const spell = this.rightGestures.step(sample, !pot.awakened)
         if (spell === 'flick' && hover && t >= this.toolLock && t - this.aimSince > 0.05) command = hover
         else if (spell && !(hover && spell === 'flick')) cast(spell)
       }
     }
     if (command) {
-      if (cal.active) actions.push(cal.cancel())
-      else if (command !== 'cancel') {
+      const inCalibration = cal.active
+      if (inCalibration) actions.push(cal.cancel())
+      if (command === 'replay' || (!inCalibration && command !== 'cancel')) {
         actions.push(command)
         if (command === 'calibrate') cal.start(frame.head, t, hand)
       }
@@ -214,10 +226,12 @@ export class Engine {
         this.resetStrokes()
       }
     }
+    this.act.update(frame.musicTime ?? t, actions, cal.active)
+    if (actions.includes('replay')) pot = this.pot = new Potion()
     const power = this.leftGestures.power
     pot.update(t, dt, power)
     const breakTrail = this.pendingBreak || !wand || wand.floating || !hand?.reliable
     this.pendingBreak = false
-    return { frame, dt, wand, left, power, hover, pot, calibration: cal, actions, breakTrail }
+    return { frame, dt, wand, left, power, hover, pot, act: this.act, calibration: cal, actions, breakTrail }
   }
 }

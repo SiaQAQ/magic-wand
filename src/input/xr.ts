@@ -13,13 +13,16 @@ export function readSurfaces(frame: XRFrame, space: XRReferenceSpace): Surface[]
   const result: Surface[] = []
   try {
     for (const plane of frame.detectedPlanes ?? []) {
-      if (plane.orientation === 'vertical' || plane.polygon.length < 3) continue
+      if (plane.polygon.length < 3) continue
       const pose = frame.getPose(plane.planeSpace, space)
       if (!pose) continue
       const matrix = new Matrix4().fromArray(pose.transform.matrix)
-      if (matrix.elements[5] < 0.985) continue
+      const up = matrix.elements[5]
+      const vertical = Math.abs(up) < 0.14
+      if (up < 0.985 && !vertical) continue
       const points = plane.polygon.map(p => toPoint(p).applyMatrix4(matrix))
-      result.push({ points, label: plane.semanticLabel })
+      result.push({ points, label: plane.semanticLabel,
+        normal: vertical ? new Vector3().setFromMatrixColumn(matrix, 1).normalize() : undefined })
     }
   } catch { /* Optional plane data may be unavailable, including after a permission change. */ }
   return result

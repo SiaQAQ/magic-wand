@@ -9,6 +9,7 @@ import { brushMaps } from './art'
 
 const hues = {
   gold: ['#a74b13', '#f5c249', '#fff2b0'],
+  sky: ['#186c9d', '#4ab8ff', '#d2f6ff'],
   mint: ['#08766e', '#38dcba', '#c4ffe4'],
   violet: ['#5520ad', '#b469ff', '#f4ccff'],
   amber: ['#bc330e', '#ff7725', '#ffdb72'],

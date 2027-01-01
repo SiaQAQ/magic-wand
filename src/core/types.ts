@@ -4,7 +4,7 @@ export type Mode = 'desktop' | 'controller' | 'hand'
 export type Side = 'right' | 'left'
 export type Spell = 'flick' | 'lift' | 'swirl' | 'slash'
 export type Gesture = Spell | 'raise' | 'press' | 'hold'
-export type Tool = 'calibrate' | 'recenter' | 'sound'
+export type Tool = 'calibrate' | 'recenter' | 'sound' | 'replay'
 export type Action = Gesture | Tool | 'calibrated' | 'cancel'
 export type SourcePose = {
   mode: Mode
@@ -17,9 +17,15 @@ export type SourcePose = {
   pinch?: Vector3
 }
 export type Head = { p: Vector3, q: Quaternion }
-export type Layout = { p: Vector3, yaw: number, kind: 'table' | 'fallback' | 'desktop' }
+export type Placement = { p: Vector3, yaw: number }
+export type Layout = Placement & {
+  kind: 'table' | 'fallback' | 'desktop'
+  origin?: Placement
+  wall?: Placement
+}
 export type Frame = {
   t: number
+  musicTime?: number
   head: Head
   layout: Layout
   right: SourcePose | null

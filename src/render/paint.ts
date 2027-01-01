@@ -83,7 +83,7 @@ export const paintExit = `
   #include <colorspace_fragment>
 `
 
-export const pigments = { blue: 0, bronze: 1, gold: 2, wood: 3, mint: 4, ivory: 5, violet: 6, black: 7 }
+export const pigments = { iron: 0, bronze: 1, gold: 2, wood: 3, mint: 4, ivory: 5, violet: 6, cast: 7, worn: 8, cobalt: 9, straw: 10, ivoryPaper: 11, velvet: 12 }
 type Pigment = keyof typeof pigments
 export function paintMaterial(map: DataTexture) {
   return new ShaderMaterial({
@@ -106,7 +106,8 @@ export function paintMaterial(map: DataTexture) {
     fragmentShader: `
       uniform sampler2D uPaint;
       uniform sampler2D uPot, uPotN, uWood, uWoodN;
-      uniform float uPotWeight, uWoodWeight, uNormalScale;
+      uniform sampler2D uCobalt, uCobaltN, uStraw, uStrawN;
+      uniform float uPotWeight, uWoodWeight, uNormalScale, uCobaltWeight, uStrawWeight;
       uniform float uHeat, uFlash, uMist;
       varying vec3 vNormal, vPoint, vWorld;
       varying vec2 vUv;
@@ -133,20 +134,30 @@ export function paintMaterial(map: DataTexture) {
         vec3 lamp = normalize(vec3(-.69,.75,.49));
         float id = vPigment;
         vec2 uv0 = vUv;
+        bool iron = id < .5 || (id > 6.5 && id < 8.5);
         if(id < .5) uv0 = vec2(vUv.x * 2.+.16, vPoint.y * 1.72+.05);
         if(id > 2.5 && id < 3.5) uv0 = vec2(vUv.x, vPoint.y * 2.16+.4);
+        if(id > 8.5 && id < 9.5) uv0 = vUv * vec2(1.0,0.70) + vec2(.15,.16);
         vec4 paint = texture2D(uPaint, uv0);
         vec4 fine = texture2D(uPaint, uv0 * vec2(3.12,3.8) + .29);
         float relief = dot(paint.ba - .5, vec2(-.52, .45)) + dot(fine.ba - .5, vec2(-.2,.15));
         float grain = paint.r - .5 + (fine.r - .5) * .27;
-        float tint = paint.g;
         vec3 base = vec3(0.);
-        if (id < .5 && uPotWeight > 0.) {
+        if (iron && uPotWeight > 0.) {
           base = sRGBTransferOETF(texture2D(uPot,uv0)).rgb;
           n = impastoNormal(n,uv0,texture2D(uPotN,uv0).rgb,uPotWeight);
         } else if (id > 2.5 && id < 3.5 && uWoodWeight > 0.) {
           base = sRGBTransferOETF(texture2D(uWood,uv0)).rgb;
           n = impastoNormal(n,uv0,texture2D(uWoodN,uv0).rgb,uWoodWeight);
+        }
+        else if (id > .5 && id < 2.5 && uWoodWeight>0.) {
+          n = impastoNormal(n,uv0,texture2D(uWoodN,uv0).rgb,.55*uWoodWeight);
+        } else if (id > 8.5 && id < 9.5 && uCobaltWeight>0.) {
+          base = sRGBTransferOETF(texture2D(uCobalt,uv0)).rgb;
+          n = impastoNormal(n,uv0,texture2D(uCobaltN,uv0).rgb,.91*uCobaltWeight);
+        } else if (id > 9.5 && id < 10.5 && uStrawWeight>0.) {
+          base = sRGBTransferOETF(texture2D(uStraw,uv0)).rgb;
+          n = impastoNormal(n,uv0,texture2D(uStrawN,uv0).rgb,uStrawWeight);
         }
         float rim = pow(1. - clamp(dot(eye, n),0.,1.), 2.7);
         float diffuse = dot(n,lamp);
@@ -154,29 +165,24 @@ export function paintMaterial(map: DataTexture) {
         float gleam = pow(max(0.,dot(n,normalize(lamp + eye))), 17.);
         float spec = smoothstep(.48,.97,gleam + grain*.78 + relief*.54);
         vec3 col;
-        if (id < .5) {
-          float copper = smoothstep(.81,1.,tint+.46*max(0.,-n.y)+.08*grain);
-          vec3 shadow = mix(vec3(.045,.072,.135),vec3(.15,.077,.064), copper);
-          vec3 mid = mix(vec3(.133,.29,.385),vec3(.65,.327,.105), copper);
-          vec3 light = mix(vec3(.69,.815,.856),vec3(1.,.789,.391),copper);
-          float sea = .092*smoothstep(.72,.88,1.-tint);
-          mid.g += sea;
-          col = palette(shadow,mid,light, t + .025 + spec*.21 + .15*grain);
-          float patina = smoothstep(.042,.25,base.r-base.b);
-          vec3 glaze = mix(vec3(.57,.84,1.12),vec3(1.2,.995,.82),patina);
-          vec3 enamel = base*glaze*(.68+.61*diffuse);
-          enamel += vec3(.22,.235,.23)*smoothstep(.48,1.,gleam+.21*diffuse);
-          enamel += vec3(.006,.019,.04) + vec3(.052,.085,.076)*max(0.,n.y);
-          col = mix(col,enamel,uPotWeight*.94);
-          col += vec3(.23,.12,.038)*max(0.,-n.y)*(.63+grain);
+        if (iron) {
+          // Keep the black-blue pigment recognisable. Model the relief and
+          // grazing highlights with the same normal map on every casting.
+          vec3 stock = vec3(.145,.159,.178) * (1. + grain*.34 + relief*.43);
+          vec3 ironBase = mix(stock,base,uPotWeight);
+          float broad = .74 + .51*diffuse + .19*max(0.,n.y);
+          col = ironBase * broad;
+          col += vec3(.14,.155,.17)*gleam + vec3(.115,.121,.125)*spec;
+          col += vec3(.036,.065,.078)*max(0.,n.y) + vec3(.035,.024,.016)*max(0.,-n.y);
+          if (id > 7.5) col += vec3(.132,.088,.044)*(.54+max(0.,diffuse));
+          if (id < .5) col *= 1.-.24*smoothstep(.285,.33,vPoint.y);
           col = mix(col,vec3(.54,.116,.047)+vec3(.7,.39,.082)*(t+grain*.36),uHeat);
-          col *= 1.-.24*smoothstep(.29,.335,vPoint.y);
         } else if (id < 2.5) {
           bool gold = id > 1.5;
           float k = t + .14*spec + (gold ? .15 : .006) + .07*sin(n.y*13.);
           col = palette(vec3(.136,.068,.061), gold ? vec3(.774,.471,.131) : vec3(.51,.237,.104),
             vec3(1.,.907,.582), k);
-          col = mix(col,vec3(.114,.334,.328),smoothstep(.88,.99,tint)*.64);
+          col *= .885 + paint.r*.195;
           col += spec*vec3(.24,.246,.21);
         } else if (id < 3.5) {
           float ring = sin(vUv.x*126.+.92*sin(vPoint.y*39.)+paint.r*3.);
@@ -190,10 +196,22 @@ export function paintMaterial(map: DataTexture) {
         } else if(id < 6.5) {
           col = palette(vec3(.218,.075,.36),vec3(.621,.297,.849),vec3(.934,.776,1.),.18+t);
         } else {
-          col = palette(vec3(.041,.045,.086),vec3(.093,.131,.2),vec3(.42,.576,.650), t);
+          if (id < 9.5) {
+            vec3 clay = mix(vec3(.086,.219,.534)*(.89+.39*grain),base,uCobaltWeight);
+            col = clay*(.74+.54*diffuse)+vec3(.009,.014,.028);
+            col += vec3(.24,.265,.29)*(0.51*gleam + 0.79*spec);
+            col += vec3(.035,.07,.131)*max(0.,n.y);
+          } else if (id < 10.5) {
+            vec3 straw = mix(vec3(.776,.516,.191)*(.89+.48*grain),base,uStrawWeight);
+            col = straw*(.83+.41*diffuse)+vec3(.098,.063,.035)*gleam;
+            col *= .93 + .07*cos(vUv.x*82.+vUv.y*1.9);
+          } else if (id < 11.5) {
+            col = palette(vec3(.416,.242,.112), vec3(.919,.728,.436),vec3(1.,.945,.717),t+.063);
+          } else col = vec3(.098,.068,.07)*(.88+.34*t);
         }
-        col += rim*mix(vec3(.105,.25,.32),vec3(.42,.263,.102),.5-.46*n.x);
-        col += vec3(.97,.82,.427)*(uFlash*.39+.16*max(0.,relief));
+        col += rim*(iron ? mix(vec3(.116,.153,.177),vec3(.19,.168,.135),.5-.46*n.x)
+                           : mix(vec3(.105,.25,.32),vec3(.42,.263,.102),.5-.46*n.x));
+        col += vec3(.97,.82,.427)*(uFlash*.39+.11*max(0.,relief));
         col = mix(col,vec3(.56,.275,.856),uMist*.28);
         float opacity = 1.;
         ${paintExit}
@@ -206,6 +224,16 @@ export class Sculpture {
   private parts: BufferGeometry[] = []
 
   add(g: BufferGeometry, color: Pigment, p: XYZ = [0, 0, 0]) {
+    if (color === 'cast' || color === 'worn') {
+      // Preserve a similar stroke size on a curved handle, a lip and a rivet.
+      const uv = g.getAttribute('uv')
+      const hoop = g instanceof TorusGeometry
+      const sx = hoop ? 2 : g instanceof TubeGeometry ? 0.72 : 0.36
+      const sy = hoop ? 0.19 : g instanceof TubeGeometry ? 0.32 : 0.22
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, uv.getX(i) * sx + 0.23 + p[0], uv.getY(i) * sy + 0.35 + p[1])
+      }
+    }
     g.translate(...p)
     const geom = g.index ? g.toNonIndexed() : g
     const count = geom.getAttribute('position').count

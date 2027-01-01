@@ -33,7 +33,7 @@ try {
   if (created) console.log('结束后可用 adb -s '+serial+' reverse --remove '+tcp+' 清理本次转发。')
 } catch (error) { fail(error.message) }
 if (response) {
-  console.log('M1 已运行。')
+  console.log('M2《魔屋苏醒》已运行。')
 } else {
   const child = spawn(process.execPath,['scripts/vite.mjs'],{stdio:'inherit'})
   child.once('exit',code=>{process.exitCode=code??0})

@@ -1,5 +1,6 @@
 import type { Result } from '../core/engine'
 import type { Action } from '../core/types'
+import { BEATS } from '../act/performance'
 import { tuning } from '../config'
 
 export class SessionStats {
@@ -13,6 +14,11 @@ export class SessionStats {
   fps = 0
   calls = 0
   triangles = 0
+  private maxCalls = 0
+  private maxTriangles = 0
+  private wall = false
+  private act = { count: 0, bar: 0, seconds: 0, entryBeat: null as number | null, hits: 0, misses: 0, completed: 0 }
+  private lastBow = 0
   private total = 0
   private intervals = 0
   private bin = new Uint32Array(401)
@@ -36,6 +42,22 @@ export class SessionStats {
     this.started ??= t
     const elapsed = Math.round((t - this.started) * 1000)
     this.layouts.add(frame.layout.kind)
+    this.wall ||= !!frame.layout.wall
+    this.maxCalls = Math.max(this.maxCalls,this.calls)
+    this.maxTriangles = Math.max(this.maxTriangles,this.triangles)
+    const a=out.act
+    if (a.run && a.phase !== 'waiting') {
+      this.act.count = a.run
+      this.act.bar = a.bar
+      this.act.seconds = a.elapsed
+      this.act.entryBeat = a.entry < BEATS ? a.entry + 1 : null
+      this.act.hits = a.hits
+      this.act.misses = a.missed
+      if (a.phase === 'bow' && this.lastBow !== a.run) {
+        this.lastBow = a.run
+        this.act.completed++
+      }
+    }
     if (wand) this.firstWandMs ??= elapsed
     if (visibleWand) this.firstVisibleWandMs ??= elapsed
     if (ribbon) this.firstRibbonMs ??= elapsed
@@ -92,6 +114,8 @@ export class SessionStats {
       firstWandAudioMs: this.firstWandAudioMs,
       firstMotionMs: this.firstMotionMs, firstCastMs: this.firstCastMs,
       callsLast: this.calls, trianglesLast: this.triangles,
+      maxCalls: Math.max(this.maxCalls,this.calls), maxTriangles: Math.max(this.maxTriangles,this.triangles),
+      portraitOnWall: this.wall, act: { ...this.act },
     }
   }
 }

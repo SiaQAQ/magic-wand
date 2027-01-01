@@ -4,7 +4,7 @@ import {
 } from 'three'
 import { palette, tuning } from '../config'
 import type { Result } from '../core/engine'
-import { localPoint, target } from '../core/stage'
+import { danceAt, localPoint, target } from '../core/stage'
 import { UP, clamp, type Action } from '../core/types'
 import { star } from './models'
 import { seeded } from './paint'
@@ -94,6 +94,8 @@ export class Magic {
   private prevTip?: Vector3
   private nextAmbient = 0
   private stepDistance = 0
+  private accentBeat = -1
+  private bowed = false
 
   constructor() {
     this.root.add(this.flecks, this.tip, this.accent, this.hand, this.pressHint.mesh)
@@ -114,6 +116,8 @@ export class Magic {
   reset() {
     this.random = seeded(53009)
     this.cursor = 0
+    this.accentBeat = -1
+    this.bowed = false
     this.prevTip = undefined
     this.nextAmbient = this.stepDistance = 0
     for (const p of this.pool) p.age = Infinity
@@ -138,7 +142,7 @@ export class Magic {
   }
 
   update(out: Result) {
-    const { frame, pot, wand, actions, left, dt, calibration } = out
+    const { frame, pot, act, wand, actions, left, dt, calibration } = out
     const t = frame.t, eye = frame.head.p
     const goal = target(frame.layout, pot.lift)
     this.tip.visible = !!wand && !wand.floating
@@ -155,11 +159,30 @@ export class Magic {
       } else this.stepDistance = 0
       this.prevTip = out.breakTrail ? undefined : wand.tip.clone()
     }
+    const dancing = act.phase === 'waltz'
+    if (dancing && this.accentBeat !== Math.floor(act.beats)) {
+      this.accentBeat = Math.floor(act.beats)
+      const down = this.accentBeat%3 === 0
+      this.sprinkle(localPoint(danceAt(frame.layout), down ? 0.17 : -0.19, 0.071, 0.035),
+        down ? 9 : 5, 'mint', 0.241, 0.0068, 0.155)
+    }
+    if (act.phase === 'bow' && !this.bowed) {
+      this.bowed = true
+      this.sprinkle(goal, 38,'gold',0.61,0.012,0.184)
+      this.sprinkle(localPoint(danceAt(frame.layout),0,0.19,0.026), 68,'gold',0.56,0.012,0.356)
+    }
     for (const a of actions) {
       const hue = colorOf[a]
       if (!hue) continue
       if (a === 'calibrated') this.sprinkle(calibration.center, 30, hue, 0.216, 0.006)
-      else {
+      else if (dancing && (a === 'lift' || a === 'flick')) {
+        const perfect = a === 'flick' && act.lastHit === act.now
+        if (a === 'lift' || perfect) {
+          this.sprinkle(localPoint(danceAt(frame.layout), perfect ? 0.163*(act.lastPerfect%3-1) : 0,
+            perfect ? -0.07 : 0.08,0.208),perfect ? 42 : 54,hue, 0.58,0.011,perfect ? 0.07 : 0.31)
+        }
+        if (wand) this.sprinkle(wand.tip, perfect ? 25 : 8, hue, 0.195, 0.006)
+      } else {
         this.sprinkle(goal, a === 'swirl' ? 42 : 22, hue, 0.44, 0.012, 0.142)
         if (a === 'flick' && wand) this.sprinkle(wand.tip, 22, hue, 0.195, 0.006)
       }
@@ -174,7 +197,7 @@ export class Magic {
     for (const arc of this.palm) arc.mesh.visible = show
     if (show) {
       const energy = Math.abs(out.power) + (pot.frozen ? 0.45 : 0)
-      const r = (left.mode === 'desktop' ? 0.091 : 0.082) * (1 + 0.24 * energy)
+      const r = (left.mode === 'desktop' ? 0.075 : 0.082) * (1 + 0.24 * energy)
       this.accent.position.copy(left.p)
       this.accent.position.y += (left.mode === 'desktop' ? 0.032 : 0.047) + 0.007 * Math.cos(t * 4)
       this.accent.quaternion.copy(frame.head.q)

@@ -1,6 +1,7 @@
 // All distances in metres, angles in radians and durations in seconds unless noted.
 export const tuning = {
   stage: {
+    portraitDistance: 2.2, portraitHeight: 0.165, danceAngle: 40,
     ahead: 1.18, below: 0.74, scanSeconds: 0.65, clearance: 0.22,
     minDepth: 0.72, maxDepth: 1.85, maxSideAngle: 0.82,
     cauldronHeight: 0.364, targetRadius: 0.245, iconRadius: 0.054,
@@ -32,7 +33,7 @@ export const tuning = {
     lift: { strength: 0.7, ms: 60 }, slash: { strength: 0.91, ms: 60 },
     hold: { strength: 0.28, ms: 39 }, swirlInterval: 0.088,
   },
-  audio: { bpm: 96, volume: 0.55, metronome: false },
+  audio: { volume: 0.74, music: 1.12, metronome: false },
   quality: { pixelRatio: 1.65, xrScale: 0.93, foveation: 0.55, targetHz: 72 },
   trace: { seconds: 90, maxFrames: 10800 },
 }

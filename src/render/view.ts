@@ -7,8 +7,10 @@ import { Cauldron } from './potion'
 import { wandModel } from './models'
 import { WandTrail } from './ribbon'
 import { Magic } from './magic'
+import { Dance } from './dance'
 import { Guide } from './guide'
 import { Totems } from './totems'
+import { CatPortrait } from './portrait'
 
 export class View {
   readonly scene = new Scene()
@@ -16,8 +18,10 @@ export class View {
   private stage = new Group()
   private map = impastoMap()
   private pot = new Cauldron(this.map)
+  private dance = new Dance(this.map)
   private guide = new Guide(this.map)
   private magic = new Magic()
+  private cat = new CatPortrait(this.map)
   private tools = new Totems(this.map)
   private material = paintMaterial(this.map)
   private wand = wandModel(this.material)
@@ -28,7 +32,7 @@ export class View {
 
   constructor() {
     this.stage.add(this.pot.root, this.guide.root)
-    this.scene.add(this.stage, this.wand, this.trail.mesh, this.magic.root, this.tools.root)
+    this.scene.add(this.stage, this.cat.root, this.dance.root, this.wand, this.trail.mesh, this.magic.root, this.tools.root)
   }
 
   reset() {
@@ -36,13 +40,16 @@ export class View {
     this.trail.reset()
     this.guide.reset()
     this.magic.reset()
+    this.cat.reset()
   }
 
   update(out: Result, muted: boolean) {
     const { frame, wand, pot } = out
     this.stage.position.copy(frame.layout.p)
     this.stage.rotation.y = frame.layout.yaw
-    this.pot.update(pot)
+    this.pot.update(pot, out.act)
+    this.cat.update(out)
+    this.dance.update(out)
     // At entry a headset can take a moment to supply the first input
     // source. Park a purely visual wand near the pot until it arrives.
     // After attachment, only Tracker may bridge a real occlusion.

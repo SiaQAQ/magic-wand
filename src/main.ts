@@ -12,6 +12,7 @@ import { View } from './render/view'
 import { startArt, updateArt } from './render/art'
 import type { DebugPanel } from './debug/panel'
 
+document.querySelector<HTMLElement>('#stage')!.style.setProperty('--room', 'url("' + import.meta.env.BASE_URL + 'sim/atelier-m2.png")')
 const canvas = document.querySelector<HTMLCanvasElement>('#atelier')!
 const xrButton = document.querySelector<HTMLButtonElement>('#xr')!
 const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
@@ -20,6 +21,7 @@ const camera = new PerspectiveCamera(43, 1, 0.018, 24)
 const view = new View()
 const desktop = new Desktop(canvas, camera)
 const sound = new WandSound()
+void sound.preload()
 let haptics = new Haptics()
 let profiles: Profiles
 try { profiles = new Profiles(window.localStorage) } catch { profiles = new Profiles() }
@@ -44,7 +46,7 @@ function reset() {
   stats = new SessionStats()
   haptics = new Haptics()
   output = undefined
-  sound.quiet()
+  sound.reset()
   resize()
 }
 
@@ -87,7 +89,7 @@ xrButton.addEventListener('click', async () => {
 function consume(result: Result, live: boolean) {
   output = result
   const { actions, frame } = result
-  if (actions.includes('recenter')) view.reset()
+  if (actions.includes('recenter') || actions.includes('replay')) view.reset()
   if (live) {
     if (actions.includes('recenter')) {
       quest.recenter()
@@ -98,7 +100,7 @@ function consume(result: Result, live: boolean) {
     }
     debug?.record(result)
   }
-  sound.step(result)
+  sound.step(result, live ? 1 : debug?.speed ?? 1)
   view.update(result, sound.muted)
   if (import.meta.env.DEV) stats.sample(result, view.wandVisible, view.trail.mesh.visible, sound.wandCue)
 }
@@ -107,7 +109,7 @@ if (import.meta.env.DEV) {
   void import('./debug/panel').then(({ DebugPanel }) => {
     debug = new DebugPanel({
       profiles, reset,
-      status: () => ({ stats, output, samples: view.trail.samples, muted: sound.muted, xr: !!quest.session }),
+      status: () => ({ stats, output, audio: sound.status(), samples: view.trail.samples, muted: sound.muted, xr: !!quest.session }),
     })
   })
 }
@@ -126,13 +128,14 @@ renderer.setAnimationLoop((milliseconds, xr) => {
       }
       consume(r, false)
     })
-    if (debug.idlePlayback) sound.quiet()
+    if (debug.idlePlayback) sound.reset()
   } else {
     const frame = xr ? quest.sample(xr, t) : desktop.sample(t, profiles)
     if (!frame) {
       sound.quiet()
       return
     }
+    frame.musicTime = sound.clock(t)
     consume(engine.step(frame), true)
   }
   if (!output) return

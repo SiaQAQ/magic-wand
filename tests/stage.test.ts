@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3, Quaternion } from 'three'
-import { fallback, findTable, fitsDisk, StagePlanner } from '../src/core/stage'
+import { danceAt, fallback, findTable, findWall, fitsDisk, portraitAt, StagePlanner } from '../src/core/stage'
 import { head } from './motion'
 
 const table = (y=0.76, label?:string) => ({
@@ -47,4 +47,43 @@ test('late scans and later head motion cannot move the settled stage', () => {
   planner.reset()
   planner.update(head,1,()=>[],true,false)
   assert.equal(planner.update(head,1.8,()=>[table()],true,false).kind,'fallback')
+})
+
+const wall = (depth: number, halfWidth = 1.4) => ({
+  normal: new Vector3(0,0,-1), label:'wall',
+  points: [[-halfWidth,.3],[halfWidth,.3],[halfWidth,2.4],[-halfWidth,2.4]].map(([x,y])=>new Vector3(x,y,-depth)),
+})
+
+test('walls must face the viewer with space for the gilt frame and a small offset',()=>{
+  const at = findWall(head,[wall(.75),wall(2.4,.28),wall(4.5),wall(2.3)])
+  assert.ok(at)
+  assert.ok(Math.abs(at.p.z+2.262)<1e-8 && Math.abs(at.yaw)<1e-8)
+  assert.ok(at.p.y>head.p.y)
+  assert.equal(findWall(head,[{...wall(2),label:'window'}, {...wall(2),normal:new Vector3(1,0,0)}]),undefined)
+})
+
+test('table and wall can arrive in either order and lock independently of later head motion',()=>{
+  for(const invert of [true,false]) {
+    const planner=new StagePlanner()
+    const first=planner.update(head,5,()=>[invert?wall(2.5):table()],true,false)
+    assert.equal(!!first.wall,invert)
+    const next=planner.update(head,5.23,()=>[invert?table():wall(2.5)],true,false)
+    assert.equal(next.kind,'table')
+    assert.ok(next.wall)
+    const moved={...head, p:new Vector3(2,1.77,3)}
+    const final=planner.update(moved,5.35,()=>[wall(2.2)],true,false)
+    assert.equal(final,next)
+    assert.deepEqual(portraitAt(final),next.wall)
+  }
+})
+
+test('no-scan portrait stays 2.2 m ahead and dancers 40° left in seated or rotated rooms',()=>{
+  for(const yaw of [-1.65,0,1.24]){
+    const viewer={p:new Vector3(.35,1.15,.84), q:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw)}
+    const layout=new StagePlanner().update(viewer,0,()=>[],false,false)
+    const front=portraitAt(layout).p.sub(viewer.p).applyQuaternion(viewer.q.clone().invert())
+    const side=danceAt(layout).p.sub(viewer.p).applyQuaternion(viewer.q.clone().invert())
+    assert.ok(Math.abs(front.z+2.2)<1e-6 && Math.abs(front.x)<1e-6)
+    assert.ok(Math.abs(Math.atan2(-side.x,-side.z)*180/Math.PI-40)<1e-6)
+  }
 })

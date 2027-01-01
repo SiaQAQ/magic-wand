@@ -37,6 +37,7 @@ export class Haptics {
       this.bubbleUntil = 0
     }
     for (const a of actions) {
+      if (a === 'replay') this.bubbleUntil = 0
       if (a === 'hold') send('left', config.hold)
       if (a === 'swirl') {
         this.bubbleUntil = frame.t + 0.76

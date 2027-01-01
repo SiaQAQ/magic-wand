@@ -5,9 +5,10 @@ import { Engine, type Result } from '../core/engine'
 import type { Frame, Layout, Mode, SourcePose, Action } from '../core/types'
 
 type PoseRow = [Mode, number, number[], number[], boolean, boolean, number[]?, number[]?]
+type Located = [number[], number] | null
 type Row = [
   number, number[], number[], number[], number, Layout['kind'],
-  PoseRow | null, PoseRow | null, Frame['command']?, Action[]?,
+  PoseRow | null, PoseRow | null, Frame['command']?, Action[]?, number?, Located?, Located?,
 ]
 export type Trace = { format: 'atelier-m1/1', offsets: Offsets, frames: Row[] }
 
@@ -26,14 +27,16 @@ function unpack(row: PoseRow | null): SourcePose | null {
 
 export function packFrame(frame: Frame, actions: Action[]): Row {
   const { head, layout } = frame
+  const locate = (p: Layout['wall']): Located => p ? [p.p.toArray(), p.yaw] : null
   return [frame.t, head.p.toArray(), head.q.toArray(), layout.p.toArray(), layout.yaw, layout.kind,
-    pack(frame.right), pack(frame.left), frame.command, [...actions]]
+    pack(frame.right), pack(frame.left), frame.command, [...actions], frame.musicTime, locate(layout.origin), locate(layout.wall)]
 }
 
 export function unpackFrame(row: Row): Frame {
+  const locate = (q?: Located) => q ? {p:new Vector3().fromArray(q[0]), yaw:q[1]} : undefined
   return {
-    t: row[0], head: { p: new Vector3().fromArray(row[1]), q: new Quaternion().fromArray(row[2]) },
-    layout: { p: new Vector3().fromArray(row[3]), yaw: row[4], kind: row[5] },
+    t: row[0], musicTime: row[10] ?? undefined, head: { p: new Vector3().fromArray(row[1]), q: new Quaternion().fromArray(row[2]) },
+    layout: { p: new Vector3().fromArray(row[3]), yaw: row[4], kind: row[5], origin: locate(row[11]), wall: locate(row[12]) },
     right: unpack(row[6]), left: unpack(row[7]), command: row[8] ?? undefined,
   }
 }
@@ -60,7 +63,9 @@ export function parseTrace(json: string): Trace {
     if (!Array.isArray(r) || !Number.isFinite(r[0]) || r[0] <= previous || r[0] - data.frames[0][0] > tuning.trace.seconds + 1 ||
         !vector(r[1]) || !rotation(r[2]) || !vector(r[3]) || !Number.isFinite(r[4]) ||
         !['desktop', 'table', 'fallback'].includes(r[5]) || !poseOk(r[6]) || !poseOk(r[7]) ||
-        !(r[8] == null || ['calibrate', 'sound', 'cancel', 'recenter'].includes(r[8])) ||
+        !(r[8] == null || ['calibrate', 'sound', 'cancel', 'recenter', 'replay'].includes(r[8])) ||
+        [r[11],r[12]].some(a=>a!=null && (!Array.isArray(a) || !vector(a[0]) || !Number.isFinite(a[1]))) ||
+        (r[10] != null && !Number.isFinite(r[10])) ||
         (r[9] != null && (!Array.isArray(r[9]) || !r[9].every(a => typeof a === 'string')))) {
       throw Error('轨迹包含无效帧')
     }

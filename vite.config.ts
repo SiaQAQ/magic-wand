@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
-import { m1Art } from './src/config/art'
+import { artFiles } from './src/config/art'
+import { sampleFiles } from './src/config/audio'
 
 export default defineConfig(({ mode }) => {
   const secure = mode === 'quest'
@@ -21,13 +22,14 @@ export default defineConfig(({ mode }) => {
     server,
     preview: { ...server, port: 4173 },
     plugins: [{
-      name: 'only-m1-assets',
+      name: 'first-act-assets',
       apply: 'build',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'LICENSE-three.txt', source: readFileSync('node_modules/three/LICENSE') })
-        for (const fileName of ['mark.svg', 'sim/atelier.png', ...Object.values(m1Art)]) {
+        for (const fileName of ['mark.svg', 'sim/atelier-m2.png', ...Object.values(artFiles), ...sampleFiles]) {
           const file = 'public/' + fileName
-          if (existsSync(file)) this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
+          if (!existsSync(file)) this.error('Missing M2 asset: ' + file)
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
         }
       },
     }],

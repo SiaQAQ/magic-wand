@@ -5,7 +5,9 @@ releases/
 .cert/
 .env*
 *.log
+*.mp4
+*.m4a
+*.zip
 .DS_Store
 test-results/
-docs/m1/*.mp4
-
+.pnpm-store/

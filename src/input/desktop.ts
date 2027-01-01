@@ -9,15 +9,15 @@ export const desktopStage: Layout = { p: new Vector3(0, 0.78, -1.29), yaw: 0, ki
 
 export function placeDesktop(camera: PerspectiveCamera, width: number, height: number) {
   camera.aspect = width / height
-  camera.fov = Math.max(43, 2 * Math.atan(0.537 / camera.aspect) * 180 / Math.PI)
+  camera.fov = Math.max(48, 2 * Math.atan(0.754 / camera.aspect) * 180 / Math.PI)
   camera.position.set(0, 1.44, 0)
-  camera.lookAt(0, 1.158, -1.29)
+  camera.lookAt(0, 1.23, -1.29)
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()
 }
 
 export class Desktop {
-  private mouse = new Vector2(0.235, 0.219)
+  private mouse = new Vector2()
   private leftY = 1.145
   private keys = new Set<string>()
   private lastT = 0
@@ -51,12 +51,13 @@ export class Desktop {
     window.addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLInputElement ||
           e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return
-      if (['KeyW', 'KeyS', 'Space', 'KeyC', 'KeyR', 'Escape', 'KeyM'].includes(e.code)) {
+      if (['KeyW', 'KeyS', 'Space', 'KeyC', 'KeyR', 'KeyP', 'Escape', 'KeyM'].includes(e.code)) {
         e.preventDefault()
         if (e.repeat) return
         this.keys.add(e.code)
         if (e.code === 'Space') this.hold = true
         if (e.code === 'KeyC') this.command = 'calibrate'
+        if (e.code === 'KeyP') this.command = 'replay'
         if (e.code === 'KeyR') this.command = 'recenter'
         if (e.code === 'Escape') this.command = 'cancel'
         if (e.code === 'KeyM') this.command = 'sound'
@@ -79,6 +80,12 @@ export class Desktop {
 
   sample(t: number, profiles: Profiles): Frame {
     const cam = this.camera
+    if (!this.lastPointer || this.command === 'recenter') {
+      // Keep the parked wand clear of the world-space scroll on square
+      // windows and ultrawide desktops. Screen coordinates vary with FOV.
+      const tan = Math.tan(cam.fov * Math.PI / 360)
+      this.mouse.set(0.187 / (tan * cam.aspect), 0.078 / tan)
+    }
     const h = Math.min(0.07, Math.max(0, t - this.lastT))
     this.lastT = t
     const vertical = +this.keys.has('KeyW') - +this.keys.has('KeyS')
@@ -101,7 +108,6 @@ export class Desktop {
     this.tap = this.hold = false
     if (command === 'recenter') {
       this.leftY = 1.145
-      this.mouse.set(0.235, 0.219)
       this.lastPointer = false
     }
     if (!this.lastPointer) right.id = 0

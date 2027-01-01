@@ -1,7 +1,7 @@
 {
   "name": "magic-wand",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": { "node": "^20.19 || >=22.12" },
   "packageManager": "pnpm@11.25.0",
@@ -13,7 +13,6 @@
     "build": "tsc --noEmit && node scripts/vite.mjs build",
     "preview": "node scripts/vite.mjs preview",
     "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
-    "test:browser": "node scripts/browser-test.mjs",
     "test:release": "node scripts/check-release.mjs",
     "test:corpus": "node --import tsx tests/corpus.ts 250 40261"
   },

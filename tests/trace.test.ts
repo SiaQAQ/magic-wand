@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { Engine } from '../src/core/engine'
 import { Profiles } from '../src/core/calibration'
-import { Playback, Recorder, parseTrace } from '../src/debug/trace'
+import { Playback, Recorder, parseTrace, packFrame, unpackFrame } from '../src/debug/trace'
 import { anchor, frame, source } from './motion'
 import type { Action } from '../src/core/types'
 
@@ -78,4 +78,37 @@ test('recorded browser run separates the return stroke from the following lift',
   assert.ok(playback.done)
   assert.deepEqual(log,['swirl','swirl','press','lift','raise','flick','slash','hold'])
   assert.deepEqual(log,trace.frames.flatMap(row=>row[9] ?? []))
+})
+
+test('captured M2 performance re-runs at a different display rate and preserves all musical events',()=>{
+  const data = parseTrace(readFileSync(new URL('../public/sim/act-one-trace.json',import.meta.url),'utf8'))
+  for (const [speed,hz] of [[.5,30],[1,72],[2,120]]) {
+    const p = new Playback(data), actions: Action[] = []
+    const expressions = new Set<number>()
+    let hits=0,misses=0,time=0
+    p.speed=speed
+    for(let i=0;!p.done&&i<20000;i++)p.advance(1/hz,out=>{
+      actions.push(...out.actions)
+      expressions.add(out.act.expression)
+      hits=out.act.hits
+      misses=out.act.missed
+      time=out.act.elapsed
+    })
+    assert.deepEqual(actions, data.frames.flatMap(r=>r[9]??[]))
+    assert.deepEqual(actions,['swirl','lift',...Array(20).fill('flick')])
+    assert.deepEqual([...expressions],[0,1,2,5])
+    assert.deepEqual([p.done,hits,misses,time],[true,20,2,45])
+  }
+})
+
+test('placement, audio timestamps and scroll input survive a raw trace round trip',()=>{
+  const f=frame(.6,null)
+  f.musicTime=74.1
+  f.command='replay'
+  f.layout={...f.layout,origin:{p:new Vector3(0,1.52,0),yaw:.5},wall:{p:new Vector3(.13,1.68,-2.36),yaw:.51}}
+  const json=JSON.stringify({format:'atelier-m1/1',offsets:{},frames:[packFrame(f,['replay'])]})
+  const restored=unpackFrame(parseTrace(json).frames[0])
+  assert.deepEqual(restored.layout,f.layout)
+  assert.equal(restored.command,'replay')
+  assert.equal(restored.musicTime,74.1)
 })

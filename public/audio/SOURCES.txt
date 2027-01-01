@@ -1,0 +1,74 @@
+First light • Act I • 96 BPM • original score in src/act/score.ts
+
+Isolated instrument recordings under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+VSCO 2 Community Edition • Versilian Studios
+Sam Gossner & Simon Dalzell, editing by Elan Hickler/Soundemote
+https://versilian-studios.com/vsco-community/
+https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2
+
+A Sampled Celesta • Mustel, recorded by Neil Bickford
+https://gitlab.com/echoparallax/a-sampled-celesta
+https://gitlab.com/echoparallax/a-sampled-celesta/-/blob/master/LICENSE
+Celesta Tuned Denoised Mix.sf2 • Git blob 99bfcf4547faf5d493af606dfdbf5faa4cad4bb0
+
+Excerpted, tuned, trimmed, level-matched and packed as mono PCM, 22.05 kHz.
+Source mappings use sounding MIDI pitches (60 = middle C).
+
+cello.wav
+  36   Strings/Cello Section/susvib/susvib_C1_v1_1.wav
+  40   Strings/Cello Section/susvib/susvib_E1_v1_1.wav
+  43   Strings/Cello Section/susvib/susvib_G1_v1_1.wav
+  47   Strings/Cello Section/susvib/susvib_B1_v1_1.wav
+  50   Strings/Cello Section/susvib/susvib_D2_v1_1.wav
+  53   Strings/Cello Section/susvib/susvib_F2_v1_1.wav
+  57   Strings/Cello Section/susvib/susvib_A2_v1_1.wav
+  60   Strings/Cello Section/susvib/susvib_C3_v1_1.wav
+
+pizz.wav
+  43   Strings/Cello Section/pizzT/pizzT_G1_v1_RR1.wav
+  50   Strings/Cello Section/pizzT/pizzT_D2_v1_RR1.wav
+  57   Strings/Cello Section/pizzT/pizzT_A2_v1_RR1.wav
+  64   Strings/Cello Section/pizzT/pizzT_E3_v1_RR1.wav
+
+viola.wav
+  55   Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+  59   Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav
+  62   Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav
+  65   Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav
+  69   Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav
+  72   Strings/Viola Section/susvib/ViolaEns_susvib_C4_v1_1.wav
+
+clarinet.wav
+  62   Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v1_rr1_sum.wav
+  65   Woodwinds/Clarinet/susLong/DCClar_susLong_F3_v1_rr1_sum.wav
+  70   Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v1_rr1_sum.wav
+  74   Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v1_rr1_sum.wav
+  77   Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v1_rr1_sum.wav
+
+flute.wav
+  72   Woodwinds/Flute/susNV/LDFlute_susNV_C4_v1_1.wav
+  76   Woodwinds/Flute/susNV/LDFlute_susNV_E4_v1_1.wav
+  81   Woodwinds/Flute/susNV/LDFlute_susNV_A4_v1_1.wav
+
+harp.wav
+  55   Strings/Harp/KSHarp_G3_mf.wav
+  59   Strings/Harp/KSHarp_B3_mf.wav
+  62   Strings/Harp/KSHarp_D4_mf.wav
+  65   Strings/Harp/KSHarp_F4_mf.wav
+  69   Strings/Harp/KSHarp_A4_mf.wav
+  72   Strings/Harp/KSHarp_C5_mf.wav
+  76   Strings/Harp/KSHarp_E5_mf.wav
+  79   Strings/Harp/KSHarp_G5_mf.wav
+  86   Strings/Harp/KSHarp_D6_mf.wav
+  89   Strings/Harp/KSHarp_F6_mf.wav
+
+celesta.wav
+  67   G4 rr1
+  72   C5 rr1
+  76   E5 rr1
+  79   G5 rr1
+  83   B5 rr1
+  86   D6 rr1
+  91   G6 rr1

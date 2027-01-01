@@ -2,7 +2,7 @@ import {
   Color, DataTexture, DoubleSide, Group, InstancedMesh, Mesh, MeshBasicMaterial, NormalBlending,
   InstancedBufferAttribute, Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, SphereGeometry,
 } from 'three'
-import { tuning } from '../config'
+import type { FirstAct } from '../act/performance'
 import type { Potion } from '../core/engine'
 import { clamp } from '../core/types'
 import { cauldronShell, dripModel, feetModel } from './models'
@@ -184,6 +184,7 @@ function splatters() {
 
 export class Cauldron {
   root = new Group()
+  private beat = 0
   private body = new Group()
   private feet
   private fluid
@@ -206,11 +207,12 @@ export class Cauldron {
     this.root.add(this.shadow, this.drops, this.body, this.feet)
   }
 
-  update(pot: Potion) {
+  update(pot: Potion, act: FirstAct) {
     const t = pot.clock
-    const downbeat = t * (tuning.audio.bpm * Math.PI / 30)
+    if (!pot.frozen) this.beat = act.pulse
+    const downbeat = this.beat * Math.PI * 2
     const heat = clamp((pot.heat - 0.63) * 3.9)
-    const wobble = Math.sin(downbeat - 0.42) * 0.018 + 0.006 * Math.cos(2 * downbeat)
+    const wobble = Math.sin(downbeat - 0.42) * 0.023 + 0.011 * Math.cos(2 * downbeat)
     const hit = Math.sin(pot.spring * Math.PI) * 0.079 * (pot.last === 'press' ? -1 : 1)
     const scale = 1 + wobble + hit
     this.body.scale.set(1 / Math.sqrt(scale), scale, 1 / Math.sqrt(scale))
@@ -238,7 +240,7 @@ export class Cauldron {
       const a = i * 2.392 + pot.spin * (0.55 + seed * 0.42) + age * 0.9
       const r = (0.046 + seed * 0.115) * (1 - 0.37 * age * pot.stirring)
       const flying = i < 7 || i > 18
-      const h = flying ? age * (0.163 + pot.energy * 0.456) : 0.003 + 0.008 * Math.cos(5 * t + i)
+      const h = flying ? age * (0.152 + pot.energy * 0.185) : 0.003 + 0.008 * Math.cos(5 * t + i)
       const size = (0.008 + 0.019 * seed) * (flying ? Math.sin(Math.PI * age) ** 0.55 : 0.64 + 0.42 * Math.sin(t * 3.2 + i))
       dummy.position.set(Math.sin(a) * r, 0.36 + h, Math.cos(a) * r)
       dummy.scale.set(size, size * (flying ? 1 + 0.11 * Math.sin(6 * t + i) : 0.78), size)
@@ -264,4 +266,3 @@ export class Cauldron {
     }
   }
 }
-

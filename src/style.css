@@ -3,7 +3,7 @@ html, body, #stage, #atelier { width: 100%; height: 100%; margin: 0; overflow: h
 body { background-color: #3a2a27; overscroll-behavior: none; user-select: none }
 #stage { position: relative; isolation: isolate; background: linear-gradient(168deg, #cab18b, #695448 59%, #94663e 60%, #ce9154) }
 #stage::before, #stage::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none }
-#stage::before { background: url('/sim/atelier.png') center 59% / cover no-repeat }
+#stage::before { background: var(--room) center 59% / cover no-repeat }
 #stage::after { background: radial-gradient(ellipse at 50% 53%, transparent 36%, rgba(35,20,19,.14) 75%, rgba(16, 13, 26, .43)) }
 #stage[data-backdrop='white']::before { background: #fcfcfb }
 #stage[data-backdrop='dark']::before { background: #131925 }

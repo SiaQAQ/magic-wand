@@ -10,8 +10,8 @@ import { PaintArc } from './ribbon'
 import { Sculpture, paintMaterial } from './paint'
 import { star } from './models'
 
-type Mark = Tool | 'quiet'
-const names: Tool[] = ['calibrate', 'recenter', 'sound']
+type Mark = Exclude<Tool, 'replay'> | 'quiet'
+const names = ['calibrate', 'recenter', 'sound'] as const
 
 // The icon is painted on a small object in world space. No characters, fonts
 // or HTML overlays are needed in the headset.
@@ -110,6 +110,36 @@ function medallion(mark: Mark) {
   return texture
 }
 
+function scoreScroll(map: DataTexture) {
+  const page = new PlaneGeometry(0.081, 0.081, 10, 10)
+  const pos = page.getAttribute('position')
+  for (let i=0; i<pos.count; ++i) {
+    const x = pos.getX(i), y = pos.getY(i)
+    pos.setZ(i, 2.8*y*y - 0.73*x*x)
+  }
+  page.computeVertexNormals()
+  const parchment = new Sculpture().add(page, 'ivoryPaper')
+  for (const sign of [-1, 1]) {
+    const y = sign*0.04
+    parchment.curl([[-0.047,y,0.004],[0,y,0.005],[0.047,y,0.004]],0.008,'bronze',9,10)
+    parchment.curl([[-0.041,y,0.004],[0,y,0.005],[0.041,y,0.004]],0.0083,'ivoryPaper',9,10)
+    for (const x of [-0.047,0.047]) parchment.bead([x,y,0.004],[0.005,0.01,0.01],'gold',0,8)
+    parchment.curl([[0.037*sign,-0.032,0.004],[0.037*sign,0,0.001],[0.037*sign,0.032,0.004]],
+      0.0013,'bronze',8,5)
+  }
+  // An engraved pair of quavers. It also reads in a very small stereo view.
+  for (const y of [-0.017,-0.01,-0.003]) {
+    parchment.curl([[-0.031,y,0.002],[0,y+0.002,0.002],[0.031,y+0.006,0.002]],0.00066,'bronze',8,4)
+  }
+  for (const x of [-0.012,0.018]) {
+    const y = -0.013 + 0.27*x
+    parchment.curl([[x,y,0.005],[x,y+0.013,0.005],[x,y+0.034,0.005]],0.0025,'velvet',6,6)
+    parchment.bead([x-0.007,y,0.006],[0.011,0.0072,0.0028],'velvet',0.35,9)
+  }
+  parchment.curl([[-0.013,0.017,0.005],[0,0.020,0.005],[0.019,0.025,0.005]],0.0042,'velvet',9,6)
+  return parchment.mesh(paintMaterial(map))
+}
+
 export class Totems {
   root = new Group()
   private icons = {
@@ -117,6 +147,7 @@ export class Totems {
   }
   private objects = names.map(name => new Mesh(new PlaneGeometry(1, 1),
     new MeshBasicMaterial({ map: this.icons[name], transparent: true, depthWrite: false, side: DoubleSide })))
+  private scroll
   private cal = new Group()
   private outer = new PaintArc('gold', 66)
   private progress = new PaintArc('gold', 60)
@@ -130,6 +161,8 @@ export class Totems {
       this.root.add(mesh)
       mesh.renderOrder = 4
     }
+    this.scroll = scoreScroll(map)
+    this.root.add(this.scroll)
     const p = paintMaterial(map)
     this.star = new Sculpture().add(star(0.0085), 'ivory').mesh(p)
     this.hint = new Sculpture().curl([[0, -0.075, 0], [0.002, -0.022, 0], [0, 0, 0]], 0.0026, 'wood', 8)
@@ -155,6 +188,14 @@ export class Totems {
       obj.material.opacity = calibration.active && i !== 0 ? 0.3 : over ? 1 : 0.92
       obj.material.color.setScalar(over ? 1.56 : 1)
     }
+    const focus = hover === 'replay'
+    const applause = out.act.phase === 'bow'
+    this.scroll.position.copy(points.replay)
+    this.scroll.position.y += 0.006 * Math.cos(out.act.pulse * Math.PI)
+    this.scroll.quaternion.copy(frame.head.q)
+    this.scroll.rotateZ(-0.174 + 0.064 * Math.sin(out.act.pulse * 2.094))
+    this.scroll.scale.setScalar(focus ? 1.24 : applause ? 1.08+out.act.pulseStrength*0.18 : 1)
+    this.scroll.material.uniforms.uFlash.value = focus ? 0.57 : applause ? 0.45*out.act.pulseStrength : 0
     this.cal.visible = calibration.active
     if (!calibration.active) return
     this.cal.position.copy(calibration.center)
